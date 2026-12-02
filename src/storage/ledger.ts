@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { BusinessError, identifier, quantity, requireCondition } from '../domain.js'
 
 export type Bucket = 'events' | 'fitouts' | 'handoffs' | 'closures' | 'freight' | 'tickets' | 'gates' | 'bulletins' | 'deliveries'
+  | 'powerReliefs' | 'powerRequests' | 'powerAllocations' | 'powerRewires'
 
 interface Entity {
   id: string

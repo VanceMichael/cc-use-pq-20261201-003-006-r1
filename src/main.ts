@@ -69,8 +69,12 @@ async function main(args: string[], env: NodeJS.ProcessEnv): Promise<void> {
   if (args.length === 0 && env.VENUE_OPERATORS_FILE === undefined && env.NODE_ENV !== 'production') {
     const service = await startService({
       site: {
-        zones: [{ id: 'demo-hall', name: 'Demo Hall', kind: 'hall', personLimit: 100,
-          dock: 'demo-dock', crewPool: 'demo-crew', powerBus: 'demo-power' }],
+        zones: [
+          { id: 'demo-hall', name: 'Demo Hall', kind: 'hall', personLimit: 100,
+            dock: 'demo-dock', crewPool: 'demo-crew', powerBus: 'demo-power' },
+          { id: 'demo-annex', name: 'Demo Annex', kind: 'hall', personLimit: 60,
+            dock: 'demo-dock', crewPool: 'demo-crew', powerBus: 'demo-power' },
+        ],
         docks: [{ id: 'demo-dock', capacity: 2 }],
         crewPools: [{ id: 'demo-crew', capacity: 6 }],
         powerBuses: [{ id: 'demo-power', capacity: 500 }],

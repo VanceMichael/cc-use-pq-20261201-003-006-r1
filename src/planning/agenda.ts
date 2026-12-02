@@ -100,6 +100,10 @@ export class Agenda {
     return requireItem(this.docks, id, 'Dock')
   }
 
+  powerBus(id: string): ResourcePool {
+    return requireItem(this.power, id, 'Power bus')
+  }
+
   proposal(value: EventProposal): EventProposal {
     const zone = this.zone(value.zoneId)
     const setup = interval(value.setup.start, value.setup.end)

@@ -4,6 +4,7 @@ import { roleIs, type Operator, type Role } from '../turnover/handoff.js'
 
 export type Audience = 'organizer' | 'logistics' | 'gate' | 'public'
 export type NoticeKind = 'scheduled' | 'revised' | 'cancelled' | 'released' | 'admissions-open' | 'admissions-held' | 'admissions-restored' | 'admissions-closed'
+  | 'power-allocation-granted' | 'power-allocation-recalled'
 
 export interface Notice {
   id: string
@@ -37,12 +38,15 @@ const targets: Record<NoticeKind, Audience[]> = {
   'admissions-held': ['organizer', 'gate', 'public'],
   'admissions-restored': ['organizer', 'gate', 'public'],
   'admissions-closed': ['gate', 'public'],
+  'power-allocation-granted': ['organizer'],
+  'power-allocation-recalled': ['organizer'],
 }
 
 export function notice(event: ScheduledEvent, version: number, kind: NoticeKind,
-  minute: number, text: string): { bulletin: Notice; deliveries: Delivery[] } {
-  const id = 'n' + version + '-' + kind
+  minute: number, text: string, suffix?: string): { bulletin: Notice; deliveries: Delivery[] } {
   const audience = targets[kind]
+  const tail = suffix ? '-' + String(suffix).replace(/[^a-zA-Z0-9_.-]/g, '-').slice(0, 48) : ''
+  const id = 'n' + version + '-' + kind + tail
   const bulletin = {
     id, version, eventId: event.id, eventRevision: event.revision, kind, zoneId: event.zoneId,
     title: event.title, minute: clock(minute), publicStart: event.publicHours.start,

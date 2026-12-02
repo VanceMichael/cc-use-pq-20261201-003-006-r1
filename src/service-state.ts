@@ -60,8 +60,8 @@ export class VenueState {
     return clearance(db.list<Handoff>('handoffs'), event, predecessor, minute)
   }
 
-  send(db: WriteView, event: ScheduledEvent, kind: NoticeKind, minute: number, text: string): void {
-    const { bulletin, deliveries } = notice(event, db.version, kind, minute, text)
+  send(db: WriteView, event: ScheduledEvent, kind: NoticeKind, minute: number, text: string, suffix?: string): void {
+    const { bulletin, deliveries } = notice(event, db.version, kind, minute, text, suffix)
     db.set('bulletins', bulletin.id, bulletin)
     db.setAll('deliveries', deliveries)
     db.emit('notice.published', event.id, { bulletinId: bulletin.id, kind })

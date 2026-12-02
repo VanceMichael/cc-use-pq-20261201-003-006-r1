@@ -8,6 +8,8 @@ import { ticketTotals, type Ticket } from '../visitors/tickets.js'
 import { operationsBoard } from './readiness.js'
 import { dockBoard, type FreightBooking } from './freight.js'
 import { acknowledge, inbox, publicNotices, type Delivery, type Notice } from './notices.js'
+import { powerOverview, reliefView } from './power-board.js'
+import type { PowerAllocation, PowerRelief } from '../power/relief.js'
 
 export class ControlBoard {
   constructor(private readonly service: VenueState) {}
@@ -19,13 +21,15 @@ export class ControlBoard {
       const summaries = events.map(event => {
         const gate = this.service.gate(db, event)
         const previous = this.service.predecessorBlock(db, event, current)
+        const verdict = admission(gate, event, previous, current)
         const state = current >= event.publicHours.end ? 'ended'
           : current < event.publicHours.start ? 'upcoming'
-            : admission(gate, event, previous, current).allowed ? 'admitting'
+            : verdict.allowed ? 'admitting'
               : gate.closedAt !== null && gate.closedAt <= current ? 'closed' : 'waiting'
         return {
           id: event.id, title: event.title, kind: event.kind, revision: event.revision,
           zone: this.service.agenda.zone(event.zoneId).name, publicHours: event.publicHours, state,
+          admissionAllowed: verdict.allowed, entryReasons: verdict.reasons,
         }
       })
       return { version: db.version, events: summaries }
@@ -53,8 +57,16 @@ export class ControlBoard {
       const attendance = ticketTotals(db.list<Ticket>('tickets').values(), event)
       const vehicles = [...db.list<FreightBooking>('freight').values()]
         .filter(item => item.eventId === event.id && item.state === 'inside').map(item => item.id)
+      const reliefRows = [...db.list<PowerRelief>('powerReliefs').values()]
+        .filter(item => item.eventId === event.id)
+        .sort((a, b) => b.createdAt - a.createdAt || textCompare(b.id, a.id))
+      const reliefAllocations = db.list<PowerAllocation>('powerAllocations').values()
+      const powerRelief = reliefRows.length
+        ? reliefView(reliefRows[0], [...reliefAllocations].filter(a => a.reliefId === reliefRows[0].id))
+        : null
       return {
         version: db.version, event, handoff, gate, fitout, attendance, vehicles,
+        powerRelief, power: powerRelief,
         current: {
           predecessor, commissioning: { state: fitout.stage, pending: pendingTests(fitout) },
           admissions: admission(gate, event, predecessor, now),
@@ -139,17 +151,22 @@ export class ControlBoard {
 
   operations(actor: Operator, minute: number, horizon: number) {
     roleIs(actor, 'facilities', 'inspector', 'logistics', 'gate')
-    return this.service.ledger.read(db => ({
-      version: db.version,
-      ...operationsBoard(this.service.agenda, {
-        events: this.service.events(db),
-        handoffs: db.list<Handoff>('handoffs'),
-        fitouts: db.list<Fitout>('fitouts'),
-        gates: db.list<Gate>('gates'),
-        freight: [...db.list<FreightBooking>('freight').values()],
-        tickets: [...db.list<Ticket>('tickets').values()],
-      }, clock(minute), quantity(horizon, 'horizon', 1, 10080)),
-    }))
+    return this.service.ledger.read(db => {
+      const powerBuses = powerOverview(db, this.service.agenda, clock(minute))
+      return {
+        version: db.version,
+        ...operationsBoard(this.service.agenda, {
+          events: this.service.events(db),
+          handoffs: db.list<Handoff>('handoffs'),
+          fitouts: db.list<Fitout>('fitouts'),
+          gates: db.list<Gate>('gates'),
+          freight: [...db.list<FreightBooking>('freight').values()],
+          tickets: [...db.list<Ticket>('tickets').values()],
+        }, clock(minute), quantity(horizon, 'horizon', 1, 10080)),
+        powerBuses,
+        power: powerBuses,
+      }
+    })
   }
 
   gateQueue(actor: Operator, eventId: string) {
